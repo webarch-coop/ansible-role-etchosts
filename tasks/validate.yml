@@ -14,16 +14,18 @@
     - name: Debug the hostvars variable names that start with etchosts_
       ansible.builtin.debug:
         var: etchostsvarnames
-        verbosity: "{% if ansible_check_mode | bool %}3{% else %}4{% endif %}"
+        verbosity: "{% if ansible_check_mode | ansible.builtin.bool %}3{% else %}4{% endif %}"
 
     - name: Debug the hostvars variable names that start with etchosts_
       ansible.builtin.debug:
         var: etchostshostvars
-        verbosity: "{% if ansible_check_mode | bool %}3{% else %}4{% endif %}"
+        verbosity: "{% if ansible_check_mode | ansible.builtin.bool %}3{% else %}4{% endif %}"
 
     - name: Check etchosts_ variables using meta/argument_specs.yml
       ansible.builtin.validate_argument_spec:
-        argument_spec: "{{ (lookup('ansible.builtin.file', 'meta/argument_specs.yml') | from_yaml)['argument_specs']['main']['options'] }}"
+        argument_spec: >-
+          {{ (lookup('ansible.builtin.file', 'meta/argument_specs.yml')
+          | ansible.builtin.from_yaml)['argument_specs']['main']['options'] }}
         provided_arguments: "{{ etchostshostvars }}"
 
   tags:

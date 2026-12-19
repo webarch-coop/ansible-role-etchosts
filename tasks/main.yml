@@ -12,8 +12,8 @@
   ansible.builtin.debug:
     msg: "The tasks in the etc/hosts role are not being run since the etchosts variable is not true."
   when: >-
-    ( etchosts is not defined ) or
-    ( not etchosts | bool )
+    (etchosts is not ansible.builtin.defined) or
+    (not etchosts | ansible.builtin.bool)
   tags:
     - etchosts
 
@@ -23,8 +23,8 @@
     - name: Include tasks to validate etchosts_ variables
       ansible.builtin.include_tasks: validate.yml
       when:
-        - etchosts_validate is defined
-        - etchosts_validate | bool
+        - etchosts_validate is ansible.builtin.defined
+        - etchosts_validate | ansible.builtin.bool
 
     - name: Include tasks to check variables
       ansible.builtin.include_tasks: checks.yml
@@ -37,16 +37,16 @@
         loop_var: etchosts_entry
         label: "{{ etchosts_entry.ip }}"
       when: >-
-        ( ( etchosts_template is defined ) and
-        ( not etchosts_template | bool ) ) and
-        ( ( etchosts_entry not in etchosts_existing ) and
-        ( ( etchosts_entry.state is not defined ) or
-        ( etchosts_entry.state == "present" ) ) and
-        ( ( etchosts_entry.hostname is defined ) and
-        ( etchosts_entry.hostname != [] ) ) ) or
-        ( ( etchosts_entry.state is defined ) and
-        ( etchosts_entry.state == "absent" ) and
-        ( etchosts_entry.ip in etchosts_existing_ips ) )
+        ((etchosts_template is ansible.builtin.defined) and
+        (not etchosts_template | ansible.builtin.bool)) and
+        ((etchosts_entry not in etchosts_existing) and
+        ((etchosts_entry.state is not ansible.builtin.defined) or
+        (etchosts_entry.state == "present")) and
+        ((etchosts_entry.hostname is ansible.builtin.defined) and
+        (etchosts_entry.hostname != []))) or
+        ((etchosts_entry.state is ansible.builtin.defined) and
+        (etchosts_entry.state == "absent") and
+        (etchosts_entry.ip in etchosts_existing_ips))
 
     - name: Template /etc/hosts
       ansible.builtin.template:
@@ -56,8 +56,8 @@
         owner: root
         group: root
       when:
-        - etchosts_template is defined
-        - etchosts_template | bool
+        - etchosts_template is ansible.builtin.defined
+        - etchosts_template | ansible.builtin.bool
 
     - name: Setting the hostname in containers can fail
       block:
@@ -73,14 +73,15 @@
         - name: Debug failure message
           ansible.builtin.debug:
             var: etchosts_set_hostname.msg
-            verbosity: "{% if ansible_check_mode | bool %}0{% else %}1{% endif %}"
-          when: etchosts_set_hostname.msg is defined
+            verbosity: "{% if ansible_check_mode | ansible.builtin.bool %}0{% else %}1{% endif %}"
+          when: etchosts_set_hostname.msg is ansible.builtin.defined
 
         - name: Fail due to unknown cause of failure
           ansible.builtin.fail:
           when:
             - etchosts_set_hostname.msg is not ansible.builtin.regex(etchosts_static_hostname_error_regex)
             - etchosts_set_hostname.msg is not ansible.builtin.regex(etchosts_connect_to_bus_error_regex)
+            - etchosts_set_hostname.msg is not ansible.builtin.regex(etchosts_connect_to_bus_local_transport_error_regex)
 
         - name: Use lineinfile to set the /etc/hostname
           ansible.builtin.lineinfile:
@@ -92,22 +93,27 @@
             state: present
             unsafe_writes: "{{ etchosts_unsafe_writes }}"
           when: >-
-            ( etchosts_set_hostname.msg is ansible.builtin.regex(etchosts_static_hostname_error_regex) ) or
-            ( etchosts_set_hostname.msg is ansible.builtin.regex(etchosts_connect_to_bus_error_regex) )
+            (etchosts_set_hostname.msg is ansible.builtin.regex(etchosts_static_hostname_error_regex)) or
+            (etchosts_set_hostname.msg is ansible.builtin.regex(etchosts_connect_to_bus_error_regex)) or
+            (etchosts_set_hostname.msg is ansible.builtin.regex(etchosts_connect_to_bus_local_transport_error_regex))
 
         - name: Reboot due to Failed to connect to bus error
           ansible.builtin.command: reboot -h now
           changed_when: true
-          when: etchosts_set_hostname.msg is ansible.builtin.regex(etchosts_connect_to_bus_error_regex)
+          when: >-
+            (etchosts_set_hostname.msg is ansible.builtin.regex(etchosts_connect_to_bus_error_regex)) or
+            (etchosts_set_hostname.msg is ansible.builtin.regex(etchosts_connect_to_bus_local_transport_error_regex))
 
         - name: Wait for the server to come up
           ansible.builtin.wait_for:
             path: /etc/hostname
             search_regex: "^{{ etchosts_hostname }}$"
             delay: 30
-          when: etchosts_set_hostname.msg is ansible.builtin.regex(etchosts_connect_to_bus_error_regex)
+          when: >-
+            (etchosts_set_hostname.msg is ansible.builtin.regex(etchosts_connect_to_bus_error_regex)) or
+            (etchosts_set_hostname.msg is ansible.builtin.regex(etchosts_connect_to_bus_local_transport_error_regex))
 
-      when: etchosts_hostname | length > 0
+      when: etchosts_hostname | ansible.builtin.length > 0
 
     - name: Mailname set
       ansible.builtin.lineinfile:
@@ -118,11 +124,11 @@
         regex: '^[0-9a-z-]{1,60}[.].*'
         state: present
         unsafe_writes: "{{ etchosts_unsafe_writes }}"
-      when: etchosts_mailname | length > 0
+      when: etchosts_mailname | ansible.builtin.length > 0
 
   when:
-    - etchosts is defined
-    - etchosts | bool
+    - etchosts is ansible.builtin.defined
+    - etchosts | ansible.builtin.bool
   tags:
     - etchosts
 ...
